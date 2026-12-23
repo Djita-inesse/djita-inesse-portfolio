@@ -1690,6 +1690,12 @@ button.bouton--contour {
   line-height: 42px;
 }
 
+/* Le titre reçoit le focus quand la vue change : ce n'est pas un élément
+   interactif, il n'a donc pas besoin d'anneau de focus. */
+.cv-modal__titre:focus {
+  outline: none;
+}
+
 .cv-modal__sous-titre {
   margin-top: 4px;
   font-size: 14px;
@@ -1830,6 +1836,10 @@ button.bouton--contour {
 
 .cv-lecteur__image {
   display: none;
+}
+
+.cv-lecteur__image img {
+  display: block;
   width: 100%;
   height: auto;
 }
@@ -1870,6 +1880,19 @@ button.bouton--contour {
 
   .cv-lecteur__image {
     display: block;
+  }
+
+  /* L'aperçu est trop petit pour être lu sur un téléphone :
+     « Ouvrir » devient l'action principale. */
+  .cv-lecteur__actions .cv-lecteur__ouvrir {
+    background: var(--encre);
+    color: var(--blanc);
+  }
+
+  .cv-lecteur__actions .cv-lecteur__telecharger {
+    border: 1px solid var(--encre);
+    background: var(--blanc);
+    color: var(--encre);
   }
 }
 

@@ -13,9 +13,16 @@ import type { Cv } from "@/content/data";
  */
 export default function CvModal() {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const titreRef = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<Cv | null>(null);
 
   const close = useCallback(() => dialogRef.current?.close(), []);
+
+  // Le bouton cliqué (une carte ou « Retour ») disparaît quand la vue change :
+  // le focus passe sur le titre de la nouvelle vue au lieu d'être perdu.
+  useEffect(() => {
+    if (dialogRef.current?.open) titreRef.current?.focus();
+  }, [selected]);
 
   useEffect(() => {
     const onOpen = (event: Event) => {
@@ -25,6 +32,7 @@ export default function CvModal() {
       const dialog = dialogRef.current;
       if (dialog && !dialog.open) {
         dialog.showModal();
+        titreRef.current?.focus();
         document.body.style.overflow = "hidden";
       }
     };
@@ -64,16 +72,25 @@ export default function CvModal() {
           <div className="cv-lecteur">
             <div className="cv-lecteur__barre">
               <div>
-                <h2 id="cv-modal-titre" className="cv-modal__titre">
+                <h2 id="cv-modal-titre" className="cv-modal__titre" ref={titreRef} tabIndex={-1}>
                   {selected.title.toUpperCase()}
                 </h2>
                 <p className="cv-modal__sous-titre">{selected.subtitle}</p>
               </div>
               <div className="cv-lecteur__actions">
-                <a className="bouton bouton--contour bouton--50" href={selected.file} target="_blank" rel="noreferrer">
+                <a
+                  className="bouton bouton--contour bouton--50 cv-lecteur__ouvrir"
+                  href={selected.file}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   OUVRIR
                 </a>
-                <a className="bouton bouton--plein bouton--50" href={selected.file} download={selected.downloadName}>
+                <a
+                  className="bouton bouton--plein bouton--50 cv-lecteur__telecharger"
+                  href={selected.file}
+                  download={selected.downloadName}
+                >
                   TÉLÉCHARGER
                 </a>
               </div>
@@ -85,16 +102,24 @@ export default function CvModal() {
                 title={`Aperçu du ${selected.title}`}
               />
               {/* Les navigateurs mobiles n'affichent pas toujours un PDF intégré :
-                  on y montre l'image de la première page. */}
+                  on y montre l'image de la première page, qui ouvre le PDF au toucher. */}
               {selected.preview ? (
-                <img className="cv-lecteur__image" src={selected.preview} alt={`Première page du ${selected.title}`} />
+                <a
+                  className="cv-lecteur__image"
+                  href={selected.file}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Ouvrir le ${selected.title} en PDF`}
+                >
+                  <img src={selected.preview} alt="" />
+                </a>
               ) : null}
             </div>
           </div>
         ) : (
           <div className="cv-choix">
-            <h2 id="cv-modal-titre" className="cv-modal__titre">
-              QUEL CV VEUX-TU VOIR ?
+            <h2 id="cv-modal-titre" className="cv-modal__titre" ref={titreRef} tabIndex={-1}>
+              QUEL CV CONSULTER ?
             </h2>
             <ul className="cv-choix__liste">
               {cvs.map((cv) => (
