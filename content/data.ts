@@ -233,7 +233,7 @@ export const parcours = {
         status: "EN COURS",
         title: "Stagiaire développeuse web et marketing digital · Inspire Academy",
         lines: [
-          "Biarritz · Sites WordPress et nouvelle plateforme e-learning, SEO de la marque Inspire Bridge (site multilingue FR / ES / EN).",
+          "Biarritz · Plugins WordPress en PHP, logiciel de gestion en React et Node.js, nouvelle plateforme e-learning et SEO de la marque Inspire Bridge (site multilingue FR / ES / EN).",
         ],
       },
       {
@@ -270,7 +270,7 @@ export const parcours = {
       {
         dates: "2025 – juin 2026",
         title: "Master 1 Systèmes d'information et génie logiciel",
-        lines: ["IUC Douala"],
+        lines: ["IUC Douala · validé"],
       },
       {
         dates: "2021 – 2025",
@@ -463,7 +463,7 @@ export const contact = {
 
 export const footer = {
   languages:
-    "Français : DALF C1 · Anglais : B2 professionnel · Certification Coursera : UX, Figma et agilité",
+    "Français : courant (langue de travail) · Anglais : B2 professionnel · Certification Coursera : UX, Figma et agilité",
 };
 
 /* ------------------------------------------------------------ Compagnon ---- */
