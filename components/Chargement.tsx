@@ -5,73 +5,72 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { CLASSE_CHARGEMENT, CLE_CHARGEMENT_VU } from "@/components/chargement-commun";
 
 /* --------------------------------------------------------------------------
-   Écran de chargement, inspiré de celui de Floral Flossy et adapté au site.
+   Écran de chargement, inspiré de celui de Floral Flossy et passé à l'anime.
    Sur fond noir encre, « INESSE DJITA » passe de fin à gras lettre par
-   lettre au rythme du vrai chargement (polices et images). Des herbes au
-   trait d'encre poussent depuis le bas, ondulent au vent et s'écartent sous
-   la souris. Puis tout l'écran s'enfonce et laisse le site en place.
+   lettre au rythme du vrai chargement (polices et images). Des lignes de
+   vitesse de manga partent des bords, se resserrent sur le nom et vibrent
+   comme un dessin animé ; leur point de fuite suit un peu la souris.
+   À 100, un coup de lame rouge tranche l'écran en diagonale, une image
+   d'impact s'inverse, puis les deux moitiés s'écartent et révèlent le site.
    Il n'apparaît qu'une fois par visite (voir SCRIPT_CHARGEMENT) et se passe
    d'un clic, d'une touche ou d'un tour de molette.
    -------------------------------------------------------------------------- */
 
 const MOTS = ["INESSE", "DJITA"];
 const GRAISSES = [100, 300, 500, 700, 900]; // graisses de Barlow Condensed chargées dans layout.tsx
+
 // Durées comptées depuis l'ouverture de la page (performance.now()), pour que
 // le temps de chargement de React compte aussi.
 const DUREE_MIN = 1900; // ms : même si tout est prêt, le temps de voir l'animation
 const DUREE_MAX = 4000; // ms : on ne fait jamais attendre plus longtemps
-// Comptée depuis le démarrage de ce composant : les herbes ont le temps de pousser.
+// Comptée depuis l'apparition du nom : les lignes ont le temps d'arriver.
 const ANIMATION_MIN = 1100; // ms
-const PAUSE_FIN = 200; // ms entre 100 et la sortie
-const DUREE_SORTIE = 950; // ms, égale à la transition .chargement--sortie dans globals.css
-const RAYON_SOURIS = 90; // px : portée de la souris dans les herbes
+const PAUSE_FIN = 200; // ms entre 100 et le coup de lame
 
-// Herbes : de l'encre au fond jusqu'au beige devant, et quelques brins rouges
-const FOND = [46, 42, 38];
-const DEVANT = [232, 220, 207];
-const ROUGE = "rgb(212, 52, 42)";
+// Sortie : ces durées suivent les transitions de globals.css
+const DUREE_TRAIT = 160; // ms : la lame traverse l'écran (.chargement__lame)
+const DUREE_IMPACT = 80; // ms : image d'impact aux couleurs inversées
+const DUREE_OUVERTURE = 800; // ms : les deux moitiés s'écartent (.chargement__volet)
 
-type Brin = {
-  x: number;
-  hauteur: number;
-  largeur: number;
-  penche: number;
-  courbe: number;
-  phase: number;
-  retard: number;
-  profondeur: number;
-  couleur: string;
+const IMAGES_PAR_SECONDE = 12; // les lignes vibrent au rythme d'un dessin animé
+const BEIGE = "232, 220, 207";
+const ROUGE = "212, 52, 42";
+
+type Ligne = {
+  angle: number;
+  epaisseur: number; // px, côté bord de l'écran
+  portee: number; // ≥ 1 : où la ligne s'arrête, par rapport à la zone du nom
+  seuil: number; // progression à partir de laquelle elle arrive
+  opacite: number;
+  rouge: boolean;
 };
 
 const borne = (v: number, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 const sortieDouce = (t: number) => 1 - (1 - t) ** 3;
 
-/** Un brin tous les 4,5 px, triés du fond vers l'avant pour être peints dans l'ordre. */
-function semer(largeur: number, hauteur: number): Brin[] {
-  const brins: Brin[] = [];
-  const nombre = Math.round(largeur / 4.5);
-  for (let i = 0; i < nombre; i++) {
-    const z = Math.random(); // 0 au fond, 1 devant
-    const rouge = z > 0.55 && Math.random() < 0.06;
-    const [r, v, b] = FOND.map((f, k) => Math.round(f + (DEVANT[k] - f) * z ** 1.4));
-    brins.push({
-      x: Math.random() * largeur,
-      hauteur: hauteur * (0.28 + 0.62 * z) * (0.65 + 0.35 * Math.random()),
-      largeur: 1.4 + 3.2 * z,
-      penche: (Math.random() - 0.5) * 0.5,
-      courbe: (Math.random() - 0.5) * 0.6,
-      phase: Math.random() * Math.PI * 2,
-      retard: Math.random() * 0.35 + (1 - z) * 0.1,
-      profondeur: z,
-      couleur: rouge ? ROUGE : `rgb(${r}, ${v}, ${b})`,
-    });
-  }
-  return brins.sort((a, b) => a.profondeur - b.profondeur);
+/** Bruit fixe dans [0, 1[ : une ligne tremble pareil pendant tout un pas de dessin. */
+const bruit = (a: number, b: number) => {
+  const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/** Les lignes, tirées au hasard une fois pour toutes. */
+function tracer(nombre: number): Ligne[] {
+  return Array.from({ length: nombre }, () => ({
+    angle: Math.random() * Math.PI * 2,
+    epaisseur: 2 + 16 * Math.random() ** 2.5,
+    portee: 1 + 0.8 * Math.random() ** 1.5,
+    seuil: Math.random() * 0.8,
+    opacite: 0.25 + 0.6 * Math.random(),
+    rouge: Math.random() < 0.07,
+  }));
 }
 
 export default function Chargement() {
   const racine = useRef<HTMLDivElement>(null);
+  const voletHaut = useRef<HTMLDivElement>(null);
   const toile = useRef<HTMLCanvasElement>(null);
+  const toileBas = useRef<HTMLCanvasElement>(null);
   const compteur = useRef<HTMLSpanElement>(null);
 
   // En développement, React retire la classe de <html> quand il remonte les
@@ -82,11 +81,14 @@ export default function Chargement() {
 
   useEffect(() => {
     const boite = racine.current;
+    const volet = voletHaut.current;
     const canvas = toile.current;
+    const canvasBas = toileBas.current;
     const nombre = compteur.current;
-    if (!window.__chargement || !boite || !canvas || !nombre) return;
+    if (!window.__chargement || !boite || !volet || !canvas || !canvasBas || !nombre) return;
     const ctx = canvas.getContext("2d");
-    const lettres = [...boite.querySelectorAll<HTMLElement>(".chargement__lettre")];
+    const centre = volet.querySelector<HTMLElement>(".chargement__centre");
+    const lettres = [...volet.querySelectorAll<HTMLElement>(".chargement__lettre")];
     const graisses = lettres.map(() => 0);
 
     /* ------------------- ce qu'on attend vraiment : polices et images */
@@ -95,20 +97,35 @@ export default function Chargement() {
     const fait = () => {
       faits += 1;
     };
-    document.fonts.ready.then(
-      () => {
-        boite.classList.add("chargement--polices");
-        fait();
-      },
-      fait
-    );
+    // L'animation part quand le nom devient visible, police prête : sinon
+    // on manquerait son passage de fin à gras.
+    let polices = false;
+    let debut = 0;
+    const montrer = () => {
+      if (polices) return;
+      polices = true;
+      debut = performance.now();
+      boite.classList.add("chargement--polices");
+      fait();
+    };
+    document.fonts.ready.then(montrer, montrer);
     if (document.readyState === "complete") fait();
     else window.addEventListener("load", fait, { once: true });
 
-    /* --------------------------------------------------------- herbes */
+    /* ------------------------------------------------ lignes de vitesse */
     let largeur = 0;
     let hauteur = 0;
-    let brins: Brin[] = [];
+    let echelle = 1;
+    let lignes: Ligne[] = [];
+    // zone libre autour du nom, où les lignes s'arrêtent
+    const zone = { cy: 0, rx: 1, ry: 1 };
+    const mesurer = () => {
+      if (!centre) return;
+      const r = centre.getBoundingClientRect();
+      zone.cy = r.top + r.height / 2;
+      zone.rx = r.width / 2 + 24;
+      zone.ry = r.height / 2 + 36;
+    };
     const dimensionner = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       largeur = canvas.clientWidth;
@@ -116,56 +133,69 @@ export default function Chargement() {
       canvas.width = Math.round(largeur * dpr);
       canvas.height = Math.round(hauteur * dpr);
       ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-      brins = semer(largeur, hauteur);
+      // sur téléphone, pas moins de 160 lignes ni de traits trop fins
+      echelle = Math.max(0.8, Math.hypot(largeur, hauteur) / 1700);
+      lignes = tracer(Math.max(160, Math.round((largeur + hauteur) / 10)));
+      mesurer();
     };
     dimensionner();
     window.addEventListener("resize", dimensionner);
 
-    const souris = { x: -1e4, lisse: -1e4, proche: false };
+    // le point de fuite se décale un peu vers la souris
+    const cible = { x: 0, y: 0 };
+    const vise = { x: 0, y: 0 };
     const bouger = (event: PointerEvent) => {
-      const r = canvas.getBoundingClientRect();
-      souris.x = event.clientX - r.left;
-      souris.proche = event.clientY > r.top - 80;
+      cible.x = borne((event.clientX - largeur / 2) * 0.06, -40, 40);
+      cible.y = borne((event.clientY - hauteur / 2) * 0.06, -40, 40);
     };
     window.addEventListener("pointermove", bouger);
 
     const dessiner = (t: number, p: number) => {
       if (!ctx) return;
       ctx.clearRect(0, 0, largeur, hauteur);
-      souris.lisse += (souris.x - souris.lisse) * 0.25;
-      for (const b of brins) {
-        const pousse = sortieDouce(borne(p * 1.45 - b.retard));
-        if (pousse <= 0.01) continue;
-        const longueur = b.hauteur * pousse;
-        const vent = Math.sin(t * 1.1 + b.x * 0.008 + b.phase) * 0.1 + Math.sin(t * 2.4 + b.phase * 2) * 0.035;
-        let ecart = 0;
-        if (souris.proche) {
-          const dx = b.x - souris.lisse;
-          const d = Math.abs(dx);
-          if (d < RAYON_SOURIS) ecart = Math.sign(dx) * (1 - d / RAYON_SOURIS) ** 2 * 0.9;
-        }
-        const angle = b.penche + vent + ecart;
-        const pointeX = b.x + Math.sin(angle) * longueur;
-        const pointeY = hauteur - Math.cos(angle) * longueur;
-        const ctrlX = b.x + Math.sin(angle * 0.45 + b.courbe) * longueur * 0.45;
-        const ctrlY = hauteur - longueur * 0.55;
+      vise.x += (cible.x - vise.x) * 0.08;
+      vise.y += (cible.y - vise.y) * 0.08;
+      const cx = largeur / 2 + vise.x;
+      const cy = zone.cy + vise.y;
+      const pas = Math.floor(t * IMAGES_PAR_SECONDE);
+      const serre = 1.9 - 0.9 * sortieDouce(p); // les lignes se resserrent sur le nom
+      const tremble = 0.04 + 0.05 * p; // et s'agitent de plus en plus
+      const loin = Math.hypot(largeur, hauteur);
+
+      lignes.forEach((l, i) => {
+        const arrivee = sortieDouce(borne((p - l.seuil) / 0.18));
+        if (arrivee <= 0.01) return;
+        const angle = l.angle + (bruit(i, pas) - 0.5) * 0.008;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        // distance du bord de la zone (une ellipse) dans cette direction
+        const bord = 1 / Math.sqrt((cos / zone.rx) ** 2 + (sin / zone.ry) ** 2);
+        const k = serre * l.portee * (1 + (bruit(i + 0.5, pas) - 0.5) * tremble * 2);
+        // la ligne arrive depuis le bord de l'écran
+        const distance = loin - (loin - bord * k) * arrivee;
+        const demi = (l.epaisseur * echelle) / 2;
+        const baseX = cx + cos * loin;
+        const baseY = cy + sin * loin;
         ctx.beginPath();
-        ctx.moveTo(b.x - b.largeur / 2, hauteur);
-        ctx.quadraticCurveTo(ctrlX - b.largeur * 0.3, ctrlY, pointeX, pointeY);
-        ctx.quadraticCurveTo(ctrlX + b.largeur * 0.3, ctrlY, b.x + b.largeur / 2, hauteur);
+        ctx.moveTo(baseX - sin * demi, baseY + cos * demi);
+        ctx.lineTo(cx + cos * distance, cy + sin * distance);
+        ctx.lineTo(baseX + sin * demi, baseY - cos * demi);
         ctx.closePath();
-        ctx.fillStyle = b.couleur;
+        const alpha = l.opacite * arrivee * (0.75 + 0.25 * bruit(i + 0.25, pas));
+        ctx.fillStyle = `rgba(${l.rouge ? ROUGE : BEIGE}, ${alpha})`;
         ctx.fill();
-      }
+      });
     };
 
     /* -------------------------------------------- progression et sortie */
-    const debut = performance.now();
     let p = 0;
-    let precedent = debut;
+    const lancement = performance.now();
+    let precedent = lancement;
+    let avantNom = 0; // les premières lignes arrivent pendant qu'on attend la police
     let raf = 0;
     let saute = false;
     let sortie = false;
+    let fige = false;
     let minuterie: number | undefined;
 
     const passer = () => {
@@ -187,11 +217,43 @@ export default function Chargement() {
       window.__terminerChargement?.();
     };
 
+    // Coup de lame : l'image se fige, la moitié basse en reçoit une copie,
+    // puis impact et ouverture (voir .chargement--coupe dans globals.css).
+    const couper = () => {
+      fige = true;
+      cancelAnimationFrame(raf);
+      canvasBas.width = canvas.width;
+      canvasBas.height = canvas.height;
+      canvasBas.getContext("2d")?.drawImage(canvas, 0, 0);
+      const l = boite.clientWidth;
+      const h = boite.clientHeight;
+      boite.style.setProperty("--lame-angle", `${Math.atan2(-0.5 * h, l)}rad`);
+      boite.style.setProperty("--lame-longueur", `${Math.hypot(l, 0.5 * h)}px`);
+      boite.classList.add("chargement--coupe");
+      minuterie = window.setTimeout(() => {
+        boite.classList.add("chargement--impact");
+        minuterie = window.setTimeout(() => {
+          boite.classList.remove("chargement--impact");
+          boite.classList.add("chargement--sortie");
+          minuterie = window.setTimeout(terminer, DUREE_OUVERTURE);
+        }, DUREE_IMPACT);
+      }, DUREE_TRAIT);
+    };
+
     const image = (maintenant: number) => {
-      // maintenant compte depuis l'ouverture de la page, ecoule depuis le démarrage du composant
-      const ecoule = maintenant - debut;
       const dt = Math.min(0.05, (maintenant - precedent) / 1000);
       precedent = maintenant;
+      // La progression attend que le nom soit visible ; si sa police tarde
+      // trop, on le montre quand même.
+      if (!polices && maintenant > DUREE_MAX) montrer();
+      if (!polices) {
+        avantNom = 0.15 * (1 - Math.exp(-(maintenant - lancement) / 700));
+        dessiner(maintenant / 1000, avantNom);
+        raf = requestAnimationFrame(image);
+        return;
+      }
+      // maintenant compte depuis l'ouverture de la page, ecoule depuis l'apparition du nom
+      const ecoule = maintenant - debut;
 
       // En attendant, la jauge avance doucement sans jamais finir seule ;
       // elle ne dépasse pas non plus les temps minimaux.
@@ -205,27 +267,24 @@ export default function Chargement() {
 
       nombre.textContent = String(Math.round(p * 100));
       // chaque lettre passe de fin à gras à son tour, en chevauchant la suivante
+      let change = false;
       lettres.forEach((lettre, i) => {
         const k = borne((p * (lettres.length + 1.5) - i) / 1.5);
         const graisse = GRAISSES[Math.round(k * (GRAISSES.length - 1))];
         if (graisse !== graisses[i]) {
           graisses[i] = graisse;
           lettre.style.fontWeight = String(graisse);
+          change = true;
         }
       });
-      dessiner(maintenant / 1000, p);
+      if (change) mesurer(); // le nom s'élargit en grossissant
+      dessiner(maintenant / 1000, Math.max(p, avantNom));
 
       if (p === 1 && !sortie) {
         sortie = true;
-        minuterie = window.setTimeout(
-          () => {
-            boite.classList.add("chargement--sortie");
-            minuterie = window.setTimeout(terminer, DUREE_SORTIE);
-          },
-          saute ? 0 : PAUSE_FIN
-        );
+        minuterie = window.setTimeout(couper, saute ? 0 : PAUSE_FIN);
       }
-      raf = requestAnimationFrame(image);
+      if (!fige) raf = requestAnimationFrame(image);
     };
     raf = requestAnimationFrame(image);
 
@@ -241,25 +300,35 @@ export default function Chargement() {
     };
   }, []);
 
+  /** Le nom et le compteur ; la copie de la moitié basse est déjà à 100, tout en gras. */
+  const nom = (copie: boolean) => (
+    <div className="chargement__centre">
+      <p className="chargement__nom">
+        {MOTS.map((mot) => (
+          <span key={mot} className="chargement__mot">
+            {[...mot].map((lettre, i) => (
+              <span key={i} className="chargement__lettre" style={copie ? { fontWeight: 900 } : undefined}>
+                {lettre}
+              </span>
+            ))}
+          </span>
+        ))}
+      </p>
+      <p className="chargement__compteur">{copie ? "100" : <span ref={compteur}>0</span>}</p>
+    </div>
+  );
+
   return (
     <div ref={racine} className="chargement" role="status" aria-label="Chargement du portfolio">
-      <div className="chargement__centre" aria-hidden="true">
-        <p className="chargement__nom">
-          {MOTS.map((mot) => (
-            <span key={mot} className="chargement__mot">
-              {[...mot].map((lettre, i) => (
-                <span key={i} className="chargement__lettre">
-                  {lettre}
-                </span>
-              ))}
-            </span>
-          ))}
-        </p>
-        <p className="chargement__compteur">
-          <span ref={compteur}>0</span>
-        </p>
+      <div ref={voletHaut} className="chargement__volet chargement__volet--haut" aria-hidden="true">
+        <canvas ref={toile} className="chargement__lignes" />
+        {nom(false)}
       </div>
-      <canvas ref={toile} className="chargement__herbes" aria-hidden="true" />
+      <div className="chargement__volet chargement__volet--bas" aria-hidden="true">
+        <canvas ref={toileBas} className="chargement__lignes" />
+        {nom(true)}
+      </div>
+      <span className="chargement__lame" aria-hidden="true" />
     </div>
   );
 }
