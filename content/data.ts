@@ -90,7 +90,7 @@ export const alternance = {
   kicker: "RECHERCHE",
   badge: "ALT",
   title: "ALTERNANCE",
-  text: "Développement full stack · Nantes et mobilité France · à partir de septembre 2027. Rythme à définir avec l'employeur.",
+  text: "Développement full stack · Nantes et mobilité France · à partir de septembre 2027. Rythme : 1 semaine à l'école pour 2 ou 3 semaines en entreprise.",
 };
 
 export type Stat = { kicker: string; value: string; label: string };
@@ -304,7 +304,7 @@ export type Project = {
 };
 
 export const projectsIntro = {
-  kicker: "RÉALISATIONS EN PRODUCTION",
+  kicker: "RÉALISATIONS LIVRÉES",
   title: "PROJETS",
 };
 
@@ -329,9 +329,9 @@ export const projects: Project[] = [
   },
   {
     number: "02",
-    kicker: "Plateforme e-commerce · 2026 · en production",
+    kicker: "Plateforme e-commerce · 2026 · projet terminé",
     title: "G-BUY",
-    context: "Plateforme d’achat groupé : projet personnel conçu, développé et exploité de bout en bout.",
+    context: "Plateforme d’achat groupé : projet personnel conçu, développé et exploité de bout en bout, aujourd’hui hors ligne.",
     did: [
       "Conception produit et développement full stack.",
       "Acquisition Facebook → WhatsApp et calendrier éditorial.",
@@ -339,8 +339,6 @@ export const projects: Project[] = [
     ],
     result: { figure: "A → Z", label: "conçu, développé et exploité" },
     stack: ["Développement", "E-commerce", "Acquisition"],
-    href: "https://gbuy-cm.com",
-    hrefLabel: "gbuy-cm.com",
     image: "/figma/projet-gbuy.png",
     imageAlt: "Capture réelle de G-Buy : produits vedettes de la boutique",
     imageRatio: "1750 / 762",
