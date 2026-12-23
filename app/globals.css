@@ -2794,8 +2794,9 @@ html.chargement-actif .chargement:not(.chargement--sortie) ~ * .reveal--visible 
   display: flex;
   align-items: center;
   gap: 10px;
+  left: 0;
   width: max-content;
-  max-width: 280px;
+  max-width: min(280px, calc(100vw - 16px));
   padding: 8px 14px 8px 8px;
   border: 2.5px solid var(--encre);
   border-radius: 18px;
@@ -2813,18 +2814,12 @@ html.chargement-actif .chargement:not(.chargement--sortie) ~ * .reveal--visible 
   content: "";
   position: absolute;
   bottom: -11px;
+  left: var(--queue, 26px); /* calculé en JavaScript pour viser Ymir */
   width: 16px;
   height: 11px;
   background: var(--encre);
   clip-path: polygon(0 0, 100% 0, 30% 100%);
 }
-
-.compagnon__bulle--centre { left: 50%; transform: translateX(-50%); }
-.compagnon__bulle--centre::after { left: calc(50% - 6px); }
-.compagnon__bulle--gauche { left: 0; }
-.compagnon__bulle--gauche::after { left: 26px; }
-.compagnon__bulle--droite { right: 0; }
-.compagnon__bulle--droite::after { right: 26px; }
 
 /* Portrait peint d'Ymir, comme une case de manga */
 .compagnon__portrait {
@@ -2904,11 +2899,12 @@ html.chargement-actif .chargement:not(.chargement--sortie) ~ * .reveal--visible 
   transform: translateY(-3px);
 }
 
-@media (max-width: 600px) {
+/* Écran compact : téléphone en portrait ou à l'horizontale (même requête que ECRAN_COMPACT) */
+@media (max-width: 600px), (max-height: 500px) {
   .compagnon { width: 64px; }
   .compagnon__dessin { width: 64px; height: 96px; }
   .compagnon__ombre { width: 22px; margin-left: -11px; }
-  .compagnon__bulle { max-width: 240px; gap: 8px; font-size: 12px; }
+  .compagnon__bulle { max-width: min(240px, calc(100vw - 16px)); gap: 8px; font-size: 12px; }
   .compagnon__portrait { width: 44px; height: 44px; border-radius: 10px; }
 }
 
@@ -2949,6 +2945,32 @@ html[data-perchoir] .compagnon {
   top: -11px;
   bottom: auto;
   clip-path: polygon(30% 0, 100% 100%, 0 100%);
+}
+
+/* Écran compact : bulle à côté d'Ymir, à hauteur de son visage, pointe vers elle */
+.compagnon .compagnon__bulle[data-place="gauche"],
+.compagnon .compagnon__bulle[data-place="droite"] {
+  top: 10px;
+  bottom: auto;
+}
+
+.compagnon .compagnon__bulle[data-place="gauche"]::after,
+.compagnon .compagnon__bulle[data-place="droite"]::after {
+  top: 12px;
+  bottom: auto;
+  width: 11px;
+  height: 16px;
+}
+
+.compagnon .compagnon__bulle[data-place="gauche"]::after {
+  left: auto;
+  right: -11px;
+  clip-path: polygon(0 0, 100% 30%, 0 100%);
+}
+
+.compagnon .compagnon__bulle[data-place="droite"]::after {
+  left: -11px;
+  clip-path: polygon(100% 0, 0 30%, 100% 100%);
 }
 
 .compagnon--perchee .compagnon__ombre {
