@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 
 import { finDuChargement } from "@/components/chargement-commun";
@@ -35,7 +35,7 @@ type Etat =
   | "invoque"; // « Grand Terrassement »
 
 type Expression = "neutre" | "joie" | "surprise" | "dort" | "baille";
-type Bulle = { texte: string; cote: "centre" | "gauche" | "droite" };
+type Bulle = { texte: string };
 type Poussiere = { id: number; x: number; sens: 1 | -1 };
 
 const CLE_STOCKAGE = "compagnon-masque";
@@ -46,7 +46,12 @@ const GRAVITE = 2600; // px/s²
 const IMPULSION_SAUT = 680; // px/s
 const SOMMEIL_APRES = 18_000; // ms d'inactivité
 const PERCHOIR_TOP = 108; // position (px) de la barre quand Ymir est assise dessus
-const HANCHES_ASSISE = 99 / 168; // hauteur de l'assise depuis le haut de la boîte, dans l'image assise
+/** Écran compact (téléphone, en portrait ou à l'horizontale) : même requête que dans globals.css. */
+const ECRAN_COMPACT = "(max-width: 600px), (max-height: 500px)";
+const MARGE_BULLE = 8; // espace minimal entre la bulle et le bord de l'écran
+const BULLE_COTE_MIN = 180; // largeur minimale d'une bulle placée à côté d'Ymir
+
+const HANCHES_ASSISE = 96 / 168; // hauteur de l'assise depuis le haut de la boîte, dans l'image assise
 const DUREE_GRIMPE = 850; // ms
 const PAUSE_TERRASSEMENT = 120_000; // au plus un Grand Terrassement spontané toutes les 2 min
 
@@ -76,6 +81,7 @@ export default function Compagnon() {
   const [terrassement, setTerrassement] = useState(false);
 
   const racine = useRef<HTMLDivElement>(null);
+  const bulleRef = useRef<HTMLParagraphElement>(null);
   const dessin = useRef<HTMLSpanElement>(null);
   const x = useRef(0);
   const y = useRef(0); // hauteur au-dessus du sol
@@ -137,12 +143,10 @@ export default function Compagnon() {
   /** Bulle de dialogue ; Ymir s’arrête pendant qu’elle parle. */
   const dire = useCallback(
     (texte: string, duree = 3800) => {
-      const l = window.innerWidth;
-      const cote = x.current < 130 ? "gauche" : x.current > l - 200 ? "droite" : "centre";
       parle.current = true;
       const e = etatRef.current;
       if (e === "marche" || e === "course") setEtat("repos");
-      setBulle({ texte, cote });
+      setBulle({ texte });
       window.clearTimeout(minuterieBulle.current);
       minuterieBulle.current = window.setTimeout(() => {
         setBulle(null);
@@ -152,6 +156,36 @@ export default function Compagnon() {
     },
     [setEtat]
   );
+
+  /* Place la bulle pour qu'elle reste dans l'écran. Sur un écran compact, elle se met à côté
+     d'Ymir, à hauteur de son visage, pour ne pas recouvrir les boutons au-dessus d'elle. */
+  useLayoutEffect(() => {
+    const p = bulleRef.current;
+    const boite = racine.current;
+    if (!p || !boite) return;
+    const vw = window.innerWidth;
+    const l = boite.offsetWidth;
+    p.style.maxWidth = "";
+    p.style.removeProperty("--queue");
+    if (window.matchMedia(ECRAN_COMPACT).matches) {
+      const espaceGauche = x.current - 10 - MARGE_BULLE;
+      const espaceDroite = vw - (x.current + l) - 10 - MARGE_BULLE;
+      const espace = Math.max(espaceGauche, espaceDroite);
+      if (espace >= BULLE_COTE_MIN) {
+        p.style.maxWidth = `${Math.min(p.offsetWidth, espace)}px`;
+        const aGauche = espaceGauche >= espaceDroite;
+        p.dataset.place = aGauche ? "gauche" : "droite";
+        p.style.left = aGauche ? `${-p.offsetWidth - 10}px` : `${l + 10}px`;
+        return;
+      }
+    }
+    const bw = p.offsetWidth;
+    const centre = x.current + l / 2;
+    const gauche = Math.min(Math.max(centre - bw / 2, MARGE_BULLE), vw - MARGE_BULLE - bw);
+    p.dataset.place = "dessus";
+    p.style.left = `${gauche - x.current}px`;
+    p.style.setProperty("--queue", `${Math.min(Math.max(centre - gauche - 8, 16), bw - 32)}px`);
+  }, [bulle]);
 
   /* ------------------------------------- perchoir sur la barre flottante */
 
@@ -655,7 +689,7 @@ export default function Compagnon() {
         style={{ transform: `translate3d(${x.current.toFixed(1)}px, ${(-y.current).toFixed(1)}px, 0)` }}
       >
         {bulle ? (
-          <p className={`compagnon__bulle compagnon__bulle--${bulle.cote}`} role="status">
+          <p ref={bulleRef} className="compagnon__bulle" role="status">
             <img className="compagnon__portrait" src={PORTRAITS[expression]} alt="" width={56} height={56} />
             <span>{bulle.texte}</span>
           </p>
@@ -702,11 +736,11 @@ type Pose = "debout" | "marche" | "assise" | "endormie" | "salut";
 
 /** Taille d'affichage sur ordinateur (px CSS) et position du pendentif dans l'image (0 à 1, depuis la gauche). */
 const POSES: { nom: Pose; l: number; h: number; repere: number }[] = [
-  { nom: "debout", l: 38.5, h: 161, repere: 0.623 },
-  { nom: "marche", l: 67, h: 159.5, repere: 0.556 },
-  { nom: "assise", l: 48, h: 146, repere: 0.513 },
-  { nom: "endormie", l: 45.5, h: 141, repere: 0.498 },
-  { nom: "salut", l: 54.5, h: 163.5, repere: 0.448 },
+  { nom: "debout", l: 44.5, h: 161, repere: 0.573 },
+  { nom: "marche", l: 72.5, h: 159, repere: 0.604 },
+  { nom: "assise", l: 54.5, h: 148.5, repere: 0.453 },
+  { nom: "endormie", l: 53, h: 142.5, repere: 0.446 },
+  { nom: "salut", l: 53.5, h: 160.5, repere: 0.446 },
 ];
 
 const BOITE_L = 112; // taille de la boîte d'Ymir sur ordinateur
