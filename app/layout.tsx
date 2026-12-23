@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Inter } from "next/font/google";
 
+import Chargement from "@/components/Chargement";
+import { SCRIPT_CHARGEMENT } from "@/components/chargement-commun";
 import Compagnon from "@/components/Compagnon";
 import CvModal from "@/components/CvModal";
 import Header from "@/components/Header";
@@ -8,10 +10,11 @@ import { site } from "@/content/data";
 
 import "./globals.css";
 
+// 100 à 500 : graisses fines de l'écran de chargement, où le nom passe de fin à gras
 const barlow = Barlow_Condensed({
   subsets: ["latin"],
   display: "swap",
-  weight: ["700", "900"],
+  weight: ["100", "300", "500", "700", "900"],
   variable: "--police-titre",
 });
 
@@ -50,7 +53,11 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr" className={`${barlow.variable} ${inter.variable}`}>
+    // suppressHydrationWarning : le script du <head> ajoute une classe à <html> avant React
+    <html lang="fr" className={`${barlow.variable} ${inter.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_CHARGEMENT }} />
+      </head>
       <body>
         <a className="lien-evitement" href="#contenu">
           Aller au contenu
@@ -58,6 +65,7 @@ export default function RootLayout({
         <noscript>
           <style>{`.reveal{opacity:1!important;transform:none!important}`}</style>
         </noscript>
+        <Chargement />
         <Header />
         {children}
         <CvModal />

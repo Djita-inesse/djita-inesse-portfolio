@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 
+import { finDuChargement } from "@/components/chargement-commun";
 import { compagnon } from "@/content/data";
 
 /* --------------------------------------------------------------------------
@@ -509,13 +510,20 @@ export default function Compagnon() {
       },
       { rootMargin: "-40% 0px -50% 0px" }
     );
-    const depart = window.setTimeout(() => {
-      Object.keys(compagnon.sections).forEach((id) => {
-        const section = document.getElementById(id);
-        if (section) observateur.observe(section);
-      });
-    }, 1200);
+    // Elle attend que l'écran de chargement ait disparu, sinon sa première réplique serait cachée dessous
+    let annule = false;
+    let depart: number | undefined;
+    finDuChargement().then(() => {
+      if (annule) return;
+      depart = window.setTimeout(() => {
+        Object.keys(compagnon.sections).forEach((id) => {
+          const section = document.getElementById(id);
+          if (section) observateur.observe(section);
+        });
+      }, 1200);
+    });
     return () => {
+      annule = true;
       window.clearTimeout(depart);
       observateur.disconnect();
     };

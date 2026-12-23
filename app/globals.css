@@ -1896,6 +1896,104 @@ button.bouton--contour {
   }
 }
 
+/* --------------------------------------------------- Écran de chargement */
+/* Affiché seulement quand le script du <head> a posé .chargement-actif sur
+   <html> : première visite de la session, sans réduction des animations.
+   Sans JavaScript, il reste masqué. */
+
+.chargement {
+  display: none;
+}
+
+html.chargement-actif,
+html.chargement-actif body {
+  overflow: hidden;
+}
+
+html.chargement-actif .chargement {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--encre);
+  color: var(--beige);
+  cursor: pointer;
+  transition: transform 0.95s cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+.chargement__centre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  opacity: 0;
+  transform: translateY(-6vh);
+  transition: opacity 0.3s ease, transform 0.95s cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+/* Le nom n'apparaît qu'une fois sa police prête, pour éviter un saut de police */
+.chargement--polices .chargement__centre {
+  opacity: 1;
+}
+
+.chargement__nom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 0.22em;
+  padding: 0 24px;
+  font-family: var(--titre);
+  font-size: clamp(56px, 13vw, 210px);
+  font-weight: 100;
+  line-height: 0.9;
+  letter-spacing: 0.01em;
+}
+
+/* Sur téléphone, le nom passe sur deux lignes, plus grand */
+@media (max-width: 600px) {
+  .chargement__nom {
+    font-size: 24vw;
+  }
+}
+
+.chargement__compteur {
+  font-family: var(--corps);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+  color: var(--rouge-clair);
+}
+
+.chargement__herbes {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 32vh;
+  pointer-events: none;
+}
+
+/* Sortie : l'écran s'enfonce, le nom remonte un peu comme s'il était retenu */
+.chargement--sortie {
+  transform: translate3d(0, 100%, 0);
+}
+
+.chargement--sortie .chargement__centre {
+  opacity: 0;
+  transform: translateY(-30vh);
+  transition: opacity 0.6s ease 0.15s, transform 0.95s cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+/* Pendant le chargement, l'accueil attend derrière l'écran : ses éléments
+   font leur entrée quand l'écran s'enfonce, au lieu de la jouer cachés. */
+html.chargement-actif .chargement:not(.chargement--sortie) ~ * .reveal--visible {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+}
+
 /* ---------------------------------------------- Animations au défilement */
 
 .reveal {
